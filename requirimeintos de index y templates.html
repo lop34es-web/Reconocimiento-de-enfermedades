@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detección Dermatológica - UNO Q</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px}
+.container{max-width:850px;margin:0 auto}
+h1{color:#38bdf8;margin-bottom:8px;font-size:1.6rem}
+.sub{color:#94a3b8;font-size:.85rem;margin-bottom:24px}
+.card{background:#1e293b;border-radius:12px;padding:20px;margin-bottom:16px;border:1px solid #334155}
+.label{font-size:.75rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.value{font-size:1.8rem;font-weight:700}
+.value.sana{color:#4ade80}
+.value.enferma{color:#f87171}
+.value.neutral{color:#94a3b8}
+.desc{color:#cbd5e1;line-height:1.6;margin-top:12px;font-size:.95rem}
+.count{font-size:2.4rem;color:#60a5fa}
+.row{display:flex;gap:16px}
+.row .card{flex:1}
+@media(max-width:600px){.row{flex-direction:column}}
+.badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:.8rem;font-weight:600;margin-top:8px}
+.badge-sana{background:#14532d;color:#4ade80}
+.badge-enferma{background:#450a0a;color:#f87171}
+.btn{padding:10px 20px;background:#2563eb;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:.95rem;text-decoration:none;display:inline-block}
+.btn:hover{background:#1d4ed8}
+.btn:disabled{background:#475569;cursor:not-allowed}
+.btn-camara{background:#10b981;}
+.btn-camara:hover{background:#059669;}
+input[type=file]{display:none;}
+.img-preview{max-width:100%;max-height:220px;border-radius:8px;margin-top:10px;display:none;border:2px solid #334155;object-fit:contain}
+.details{font-size:.8rem;color:#60a5fa;margin-top:6px}
+.file-label { padding:10px 20px; background:#475569; color:#fff; border-radius:8px; cursor:pointer; font-size:.95rem; display:inline-block; margin-right:10px; margin-bottom:10px; }
+.file-label:hover { background:#334155; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>🔬 Detección Dermatológica</h1>
+    <p class="sub">Arduino UNO Q · IA en la nube</p>
+    <div class="row">
+        <div class="card">
+            <div class="label">Resultado de detección más reciente</div>
+            <div class="value neutral" id="disease">—</div>
+            <div class="desc" id="description">Esperando detección...</div>
+            <div id="badge-container"></div>
+            <div class="details" id="details-text"></div>
+            <div id="recomendacion-box" style="display:none; background:#2a1215; border-left:4px solid #f87171; padding:15px; border-radius:8px; margin-top:15px; font-size:0.9rem; line-height:1.5; color:#fca5a5;">
+                <strong style="color:#f87171; display:block; margin-bottom:5px;">🏥 Información y Recomendación:</strong>
+                <span id="recomendacion-text"></span>
+            </div>
+            <img id="result-image" class="img-preview" src="" alt="Imagen analizada">
+        </div>
+        <div class="card">
+            <div class="label">Total de detecciones</div>
+            <div class="count" id="count">0</div>
+            <div style="margin-top:8px;font-size:.85rem;color:#94a3b8" id="last-time">—</div>
+        </div>
+    </div>
+    <div class="card" style="border: 2px solid #2563eb;">
+        <div class="label" style="color:#60a5fa;">📸 Analizar Piel</div>
+        <div>
+            <label class="file-label btn-camara">Abrir Cámara<input type="file" id="camara-input" accept="image/*" capture="environment" onchange="procesarSeleccion(event)"></label>
+            <label class="file-label">Seleccionar Archivo<input type="file" id="archivo-input" accept="image/*" onchange="procesarSeleccion(event)"></label>
+        </div>
+        <img id="preview-img" class="img-preview" alt="Vista previa">
+        <div style="margin-top:10px;">
+            <button class="btn" id="btn-analizar" onclick="analizarFoto()" disabled>Analizar Foto</button>
+            <span id="analizar-status" style="font-size:.9rem;color:#94a3b8;margin-left:10px;"></span>
+        </div>
+    </div>
+    <div style="text-align:center;margin-top:12px"><a href="/admin" class="btn" style="background:#8b5cf6;">📸 Ver Historial</a></div>
+</div>
+<script>
+let archivoSeleccionado = null;
+function procesarSeleccion(event) {
+    const file = event.target.files[0];
+    if (file) {
+        archivoSeleccionado = file;
+        const url = URL.createObjectURL(file);
+        const img = document.getElementById('preview-img');
+        img.src = url; img.style.display = 'block';
+        document.getElementById('btn-analizar').disabled = false;
+        document.getElementById('analizar-status').textContent = '';
+    }
+}
+async function analizarFoto() {
+    if (!archivoSeleccionado) return;
+    const formData = new FormData();
+    formData.append('imagen', archivoSeleccionado);
+    document.getElementById('btn-analizar').disabled = true;
+    document.getElementById('analizar-status').textContent = 'Analizando...';
+    document.getElementById('analizar-status').style.color = '#fbbf24';
+    try {
+        const res = await fetch('/api/predecir_imagen', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.ok) {
+            document.getElementById('analizar-status').textContent = '✅ Análisis completado';
+            document.getElementById('analizar-status').style.color = '#4ade80';
+            document.getElementById('camara-input').value = '';
+            document.getElementById('archivo-input').value = '';
+            archivoSeleccionado = null;
+            document.getElementById('preview-img').style.display = 'none';
+            refresh(); 
+        } else {
+            document.getElementById('analizar-status').textContent = '❌ ' + (data.error || 'Error');
+            document.getElementById('analizar-status').style.color = '#f87171';
+            document.getElementById('btn-analizar').disabled = false;
+        }
+    } catch(e) {
+        document.getElementById('analizar-status').textContent = '❌ Error de conexión';
+        document.getElementById('analizar-status').style.color = '#f87171';
+        document.getElementById('btn-analizar').disabled = false;
+    }
+}
+async function refresh() {
+    try {
+        const res = await fetch('/api/estado');
+        const data = await res.json();
+        const u = data.ultimo;
+        const el = document.getElementById('disease');
+        const esSana = u.enfermedad === 'piel_sana';
+        el.textContent = esSana ? 'Piel Sana' : (u.enfermedad === 'piel_enferma' ? 'Piel Enferma' : u.enfermedad);
+        el.className = 'value ' + (esSana ? 'sana' : (u.enfermedad === 'piel_enferma' ? 'enferma' : 'neutral'));
+        document.getElementById('count').textContent = data.total;
+        if (u.fecha) {
+            const fechaObj = new Date(u.fecha);
+            document.getElementById('last-time').textContent = 'Última: ' + fechaObj.toLocaleTimeString('es-ES');
+        }
+        const badge = document.getElementById('badge-container');
+        const resultImg = document.getElementById('result-image');
+        const detailsText = document.getElementById('details-text');
+        const recBox = document.getElementById('recomendacion-box');
+        const recText = document.getElementById('recomendacion-text');
+        
+        if (u.enfermedad && u.enfermedad !== 'Sin detección') {
+            fetch('/api/info/' + u.enfermedad).then(r => r.json()).then(info => {
+                document.getElementById('description').textContent = info.descripcion || 'Sin descripción';
+            }).catch(()=>{});
+            badge.innerHTML = `<span class="badge ${esSana ? 'badge-sana' : 'badge-enferma'}">${esSana ? 'Saludable' : 'Lesión detectada'} · ${u.confianza}%</span>`;
+            detailsText.textContent = u.detalles || '';
+            
+            if (!esSana && u.recomendacion) {
+                recText.textContent = u.recomendacion;
+                recBox.style.display = 'block';
+            } else {
+                recBox.style.display = 'none';
+            }
+            
+            if (u.imagen) { resultImg.src = '/static/uploads/' + u.imagen; resultImg.style.display = 'block'; }
+            else { resultImg.style.display = 'none'; }
+        }
+    } catch(e) { console.error(e); }
+}
+setInterval(refresh, 2000);
+refresh();
+</script>
+</body>
+</html>
